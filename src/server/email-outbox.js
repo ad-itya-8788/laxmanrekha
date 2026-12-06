@@ -82,6 +82,7 @@ async function deliverOne(config, limit, targetedId = null) {
     });
   } catch (error) {
     failure = deliveryFailure(error);
+    console.error('Enquiry email delivery failed:', failure.reason);
   }
 
   const status = failure ? (failure.temporary && job.attempts < limit ? 'pending' : 'failed') : 'sent';
@@ -113,7 +114,7 @@ export async function sendEnquiryEmailNow(enquiryId, type, resend) {
          'storePhone', $4::text, 'name', c.name, 'phone', c.phone,
          'email', CASE WHEN j.email_type = 'customer' THEN j.recipient
                   ELSE (SELECT em.recipient FROM email_outbox em WHERE em.enquiry_id = e.id AND em.email_type = 'customer') END,
-         'city', c.city, 'lines', coalesce((
+         'address', c.address, 'city', c.city, 'lines', coalesce((
            SELECT jsonb_agg(jsonb_build_object(
              'product_name', i.product_name, 'product_slug', i.product_slug, 'thumbnail_url', i.thumbnail_url,
              'quantity', i.quantity, 'unit_price_paise', i.unit_price_paise, 'line_total_paise', i.line_total_paise,

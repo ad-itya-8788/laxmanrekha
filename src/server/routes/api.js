@@ -92,12 +92,8 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
   const body = req.body ?? {};
   const name = field(body.name);
   const phone = normalizePhone(body.phone);
-  const city = field(body.city);
-  const submittedEmail = field(body.email).toLowerCase();
-  const email = validEmail(submittedEmail)
-    && /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(submittedEmail)
-    && submittedEmail.split('@')[0].length <= 64 ? submittedEmail : '';
-  const address = field(body.address).slice(0, 500);
+  const email = field(body.email).toLowerCase();
+  const address = field(body.address);
   const customerMessage = field(body.message).slice(0, 2000);
   const source = sources.has(body.source) ? body.source : 'general';
   const idempotencyKey = field(body.idempotencyKey);
@@ -108,7 +104,10 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
   const errors = {};
   if (name.length < 2 || name.length > 120) errors.name = 'Enter your full name (2–120 characters).';
   if (!phone) errors.phone = 'Enter a valid WhatsApp mobile number.';
-  if (city.length > 80) errors.city = 'City must be 80 characters or less.';
+  if (!validEmail(email)
+    || !/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(email)
+    || email.split('@')[0].length > 64) errors.email = 'Enter a valid email address.';
+  if (address.length < 8 || address.length > 500) errors.address = 'Enter your complete address (8–500 characters).';
   if (Array.isArray(body.items) && body.items.length > 20) errors.items = 'Choose up to 20 product lines per enquiry.';
   if (!/^[A-Za-z0-9_-]{8,120}$/.test(idempotencyKey)) errors.idempotencyKey = 'Refresh the page and try again.';
   if (!items.length && source !== 'general' && !['header', 'footer', 'sticky_bar'].includes(source)) {
@@ -139,13 +138,17 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
 
       const existing = (await client.query(
         `SELECT e.id, e.reference, e.total_paise,
-           c.id AS customer_id, c.name AS customer_name, c.phone AS customer_phone
+           c.id AS customer_id, c.name AS customer_name, c.phone AS customer_phone,
+           c.email AS customer_email, c.address AS customer_address
          FROM enquiries e JOIN customers c ON c.id = e.customer_id WHERE e.idempotency_key = $1`,
         [idempotencyKey],
       )).rows[0];
       if (existing) {
         if (existing.customer_phone !== phone) {
           throw Object.assign(new Error('This enquiry key already belongs to another submission.'), { status: 409 });
+        }
+        if (existing.customer_email !== email || existing.customer_address !== address) {
+          throw Object.assign(new Error('This enquiry was already submitted with different contact details. Start a new enquiry to change them.'), { status: 409 });
         }
         const existingItems = (await client.query(
           `SELECT product_name, product_slug, quantity, unit_price_paise, line_total_paise
@@ -201,16 +204,16 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
       if (total > 2147483647) throw Object.assign(new Error('This enquiry exceeds the supported amount. Split it into smaller enquiries.'), { status: 422 });
 
       const customer = (await client.query(
-        `INSERT INTO customers (name, phone, email, city, last_activity_at, updated_at)
+        `INSERT INTO customers (name, phone, email, address, last_activity_at, updated_at)
          VALUES ($1, $2, $3, $4, now(), now())
          ON CONFLICT (phone) DO UPDATE SET
            name = EXCLUDED.name,
            email = COALESCE(NULLIF(EXCLUDED.email, ''), customers.email),
-           city = COALESCE(NULLIF(EXCLUDED.city, ''), customers.city),
+           address = EXCLUDED.address,
            anonymized_at = NULL,
            last_activity_at = now(), updated_at = now()
-         RETURNING id, name, phone, email, city`,
-        [name, phone, email || null, city || null],
+         RETURNING id, name, phone, email, address`,
+        [name, phone, email, address],
       )).rows[0];
 
       const reference = await uniqueReference(client);
@@ -242,7 +245,7 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
 
       await enqueueEnquiryEmails(client, enquiry.id, email, {
         reference, source, createdAt: enquiry.created_at, storePhone: settings.whatsapp_number,
-        name, phone, email, city, address, message: customerMessage, lines,
+        name, phone, email, address, message: customerMessage, lines,
       });
 
       if (visitorId || sessionId) {
@@ -269,7 +272,10 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
     });
 
     try {
-      await processEnquiryEmails(result.enquiry.id);
+      const delivery = await processEnquiryEmails(result.enquiry.id);
+      if (!delivery.configured) {
+        console.error('Enquiry emails are not configured; delivery remains queued for retry.');
+      }
     } catch (error) {
       console.error('Enquiry email delivery could not be processed:', error.code || error.name);
     }

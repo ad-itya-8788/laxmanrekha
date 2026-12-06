@@ -37,7 +37,7 @@ enquiriesAdmin.get('/enquiries', async (req, res) => {
   const rows = (await db.query(
     `SELECT e.id, e.reference, e.status, e.source, e.subtotal_paise, e.total_paise, e.is_read,
        e.whatsapp_redirected_at, e.whatsapp_redirect_count, e.created_at, e.internal_notes,
-       c.id AS customer_id, c.name AS customer_name, c.phone, c.city, c.email,
+       c.id AS customer_id, c.name AS customer_name, c.phone, c.city, c.email, c.address,
        (SELECT json_build_object('name', i.product_name, 'quantity', i.quantity, 'thumbnail', i.thumbnail_url,
           'slug', i.product_slug) FROM enquiry_items i WHERE i.enquiry_id = e.id ORDER BY i.id LIMIT 1) AS first_item,
        (SELECT count(*)::int FROM enquiry_items i WHERE i.enquiry_id = e.id) AS item_count,
@@ -67,7 +67,8 @@ enquiriesAdmin.get('/api/enquiries/:id', async (req, res) => {
   const id = idNumber(req.params.id);
   if (!id) return jsonError(res, 404, 'Enquiry unavailable.');
   const enquiry = (await db.query(
-    `SELECT e.*, c.name AS customer_name, c.phone, c.email, c.city, c.id AS customer_id, c.created_at AS customer_since
+    `SELECT e.*, c.name AS customer_name, c.phone, c.email, c.city, c.address,
+       c.id AS customer_id, c.created_at AS customer_since
      FROM enquiries e JOIN customers c ON c.id = e.customer_id WHERE e.id = $1`, [id],
   )).rows[0];
   if (!enquiry) return jsonError(res, 404, 'Enquiry unavailable.');
@@ -129,7 +130,7 @@ enquiriesAdmin.post('/enquiries/:id/convert', async (req, res) => {
     const settings = await getSettings();
     const result = await transaction(async client => {
       const enquiry = (await client.query(
-        `SELECT e.*, c.name AS customer_name, c.phone, c.city FROM enquiries e
+        `SELECT e.*, c.name AS customer_name, c.phone, c.city, c.address FROM enquiries e
          JOIN customers c ON c.id = e.customer_id WHERE e.id = $1 FOR UPDATE`, [id],
       )).rows[0];
       if (!enquiry) throw Object.assign(new Error('Enquiry unavailable.'), { status: 404 });
@@ -150,11 +151,11 @@ enquiriesAdmin.post('/enquiries/:id/convert', async (req, res) => {
       const order = (await client.query(
         `INSERT INTO orders (order_number, customer_id, enquiry_id, status, payment_status, subtotal_paise,
            discount_paise, delivery_paise, total_paise, paid_paise, payment_method, shipping_name, shipping_phone,
-           shipping_city, internal_notes)
-         VALUES ($1,$2,$3,'pending','unpaid',$4,0,$5,$6,0,'whatsapp',$7,$8,$9,$10)
+           shipping_address, shipping_city, internal_notes)
+         VALUES ($1,$2,$3,'pending','unpaid',$4,0,$5,$6,0,'whatsapp',$7,$8,$9,$10,$11)
          RETURNING id, order_number, total_paise`,
         [orderNumber, enquiry.customer_id, id, subtotal, delivery, total, enquiry.customer_name,
-          enquiry.phone, enquiry.city ?? '', 'Created from enquiry ' + enquiry.reference],
+          enquiry.phone, enquiry.address ?? '', enquiry.city ?? '', 'Created from enquiry ' + enquiry.reference],
       )).rows[0];
       for (const item of items) {
         await client.query(
@@ -195,7 +196,7 @@ enquiriesAdmin.get('/enquiries/export.csv', async (req, res) => {
   const { values, where } = enquirySql(range, filters);
   const rows = (await db.query(
     `SELECT e.reference, e.created_at, e.status, e.source, e.total_paise, e.whatsapp_redirect_count,
-       e.whatsapp_redirected_at, c.name AS customer_name, c.phone, c.city, c.email,
+       e.whatsapp_redirected_at, c.name AS customer_name, c.phone, c.city, c.email, c.address,
        (SELECT string_agg(i.product_name || ' x' || i.quantity, '; ' ORDER BY i.id)
         FROM enquiry_items i WHERE i.enquiry_id = e.id) AS products
      FROM enquiries e JOIN customers c ON c.id = e.customer_id ${where}
@@ -209,6 +210,7 @@ enquiriesAdmin.get('/enquiries/export.csv', async (req, res) => {
     { label: 'Source', value: row => row.source },
     { label: 'Customer', value: row => row.customer_name },
     { label: 'WhatsApp number', value: row => row.phone },
+    { label: 'Address', value: row => row.address },
     { label: 'City', value: row => row.city },
     { label: 'Email', value: row => row.email },
     { label: 'Products', value: row => row.products },

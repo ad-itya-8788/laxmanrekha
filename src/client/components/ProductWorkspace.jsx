@@ -2,6 +2,7 @@ import React, { cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
 import Admin from '../layouts/Admin.jsx';
 import { money } from '../layouts/Store.jsx';
+import { adminApi } from '../lib/api.js';
 
 function Field({ label, error, children }) {
   const id = useId();
@@ -65,16 +66,11 @@ function Editor({ editor, categories, base }) {
         let result = uploaded.current.get(photo);
         if (!result) {
           const number = paths.length + 1;
-          const csrf = document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN='))?.slice(11);
           setUploadProgress({ number, total: photos.length, percentage: 0 });
-          const response = await fetch('/admin/uploads/token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf ?? '' },
-            body: JSON.stringify({ size: photo.size, contentType: photo.type }),
-            signal: controller.signal,
+          const token = await adminApi('/admin/uploads/token', {
+            method: 'POST', body: { size: photo.size, contentType: photo.type },
           });
-          const token = await response.json().catch(() => null);
-          if (!response.ok || !token?.clientToken) throw new Error(token?.error ?? 'Could not start the upload. Try again.');
+          if (!token.clientToken) throw new Error('Could not start the upload. Try again.');
           const { put } = await import('@vercel/blob/client');
           result = await put(token.pathname, photo, {
             access: 'public',

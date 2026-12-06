@@ -1,5 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { db, transaction } from '../src/server/db.js';
+
+if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
+const { db, transaction } = await import('../src/server/db.js');
 
 try {
   const directory = new URL('../db/migrations/', import.meta.url);

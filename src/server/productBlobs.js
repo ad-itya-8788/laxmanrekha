@@ -15,9 +15,11 @@ export async function issueProductUpload(req, res) {
   const { contentType, size } = req.body ?? {};
   const format = formats.get(contentType);
   if (!format || !Number.isInteger(size) || size < 1 || size > maxBytes) {
-    return res.status(400).json({ error: 'Choose a JPEG, PNG, or WebP photo of 5 MB or less.' });
+    return res.status(400).json({ ok: false, message: 'Choose a JPEG, PNG, or WebP photo of 5 MB or less.' });
   }
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return res.status(503).json({ error: 'Product photo storage is unavailable.' });
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return res.status(503).json({ ok: false, message: 'Product photo storage is unavailable.' });
+  }
   const pathname = 'products/' + randomUUID() + '.' + format;
   const clientToken = await generateClientTokenFromReadWriteToken({
     pathname,
@@ -29,7 +31,7 @@ export async function issueProductUpload(req, res) {
   });
   await db.query(`INSERT INTO pending_product_uploads (pathname, admin_id, content_type, expires_at)
     VALUES ($1, $2, $3, now() + interval '24 hours')`, [pathname, req.session.adminId, contentType]);
-  res.json({ pathname, clientToken });
+  res.json({ ok: true, pathname, clientToken });
 }
 
 export async function verifyProductUploads(pathnames, adminId) {

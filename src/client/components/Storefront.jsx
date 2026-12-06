@@ -4,7 +4,7 @@ import React, {
 import { Link } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
-  ArrowRight, CheckCircle2, Loader2, Mail, MapPin, MessageCircle, Package,
+  ArrowRight, CheckCircle2, Loader2, Mail, MessageCircle, Package,
   ShieldCheck, Sparkles, UserRound, X,
 } from 'lucide-react';
 import { money } from '../lib/format.js';
@@ -24,7 +24,9 @@ function phoneDigits(value) {
 }
 
 const validPhone = value => /^[6-9]\d{9}$/.test(phoneDigits(value));
-const validEmail = value => !value || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
+const validEmail = value => value.length <= 254
+  && /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(value)
+  && value.split('@')[0].length <= 64;
 
 function cleanItems(items) {
   return (Array.isArray(items) ? items : [])
@@ -57,8 +59,8 @@ function EnquiryModal({ request, store, onClose }) {
   const [form, setForm] = useState(() => ({
     name: remembered?.name || '',
     phone: phoneDigits(remembered?.phone || ''),
-    city: remembered?.city || '',
     email: remembered?.email || '',
+    address: remembered?.address || '',
   }));
   const [items, setItems] = useState(() => cleanItems(request.items));
   const [errors, setErrors] = useState({});
@@ -66,6 +68,9 @@ function EnquiryModal({ request, store, onClose }) {
   const [sent, setSent] = useState(null);
   const keyRef = useRef(request.key || idempotencyKey());
   const nameRef = useRef(null);
+  const phoneRef = useRef(null);
+  const emailRef = useRef(null);
+  const addressRef = useRef(null);
   const cardRef = useRef(null);
   const total = items.reduce((sum, item) => sum + item.price_paise * item.quantity, 0);
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -86,6 +91,12 @@ function EnquiryModal({ request, store, onClose }) {
     };
   }, [busy, onClose]);
 
+  useEffect(() => {
+    if (!sent) return undefined;
+    const timer = window.setTimeout(onClose, 6000);
+    return () => window.clearTimeout(timer);
+  }, [sent, onClose]);
+
   const changeQty = (slug, amount) => setItems(current => current.map(item => (
     item.slug === slug
       ? { ...item, quantity: Math.max(1, Math.min(99, item.quantity + amount)) }
@@ -96,10 +107,13 @@ function EnquiryModal({ request, store, onClose }) {
     const next = {};
     if (form.name.trim().length < 2 || form.name.trim().length > 120) next.name = 'Enter your full name (2–120 characters).';
     if (!validPhone(form.phone)) next.phone = 'Enter a valid 10-digit WhatsApp mobile number.';
-    if (form.city.trim().length > 80) next.city = 'City must be 80 characters or less.';
-    if (!validEmail(form.email.trim())) next.email = 'Enter a valid email address or leave it blank.';
+    if (!validEmail(form.email.trim())) next.email = 'Enter a valid email address.';
+    if (form.address.trim().length < 8 || form.address.trim().length > 500) {
+      next.address = 'Enter your complete address (8–500 characters).';
+    }
     setErrors(next);
-    if (next.name) nameRef.current?.focus();
+    const firstInvalid = next.name ? nameRef : next.phone ? phoneRef : next.email ? emailRef : next.address ? addressRef : null;
+    firstInvalid?.current?.focus();
     return Object.keys(next).length === 0;
   };
 
@@ -112,8 +126,8 @@ function EnquiryModal({ request, store, onClose }) {
       const payload = {
         name: form.name.trim(),
         phone: phoneDigits(form.phone),
-        city: form.city.trim(),
-        email: form.email.trim(),
+        email: form.email.trim().toLowerCase(),
+        address: form.address.trim(),
         source: request.source || 'general',
         idempotencyKey: keyRef.current,
         visitorId: getVisitorId(),
@@ -132,7 +146,7 @@ function EnquiryModal({ request, store, onClose }) {
       }
       rememberCustomer({
         name: form.name.trim(), phone: '91' + phoneDigits(form.phone),
-        city: form.city.trim(), email: form.email.trim(),
+        email: form.email.trim().toLowerCase(), address: form.address.trim(),
       });
       setSent({
         reference: data.reference,
@@ -177,7 +191,7 @@ function EnquiryModal({ request, store, onClose }) {
         <span className="lr-enq-check"><CheckCircle2 /></span>
         <span className="lr-enq-eyebrow"><Sparkles size={14} /> Enquiry saved</span>
         <h2 id="lr-enq-title">{sent.duplicate ? 'Your enquiry is already saved' : 'Almost done — continue on WhatsApp'}</h2>
-        <p>Your reference is <strong>{sent.reference}</strong>. Our team can now see your details and selected products.</p>
+        <p>Your reference is <strong>{sent.reference}</strong>. We’ve saved your enquiry and sent it to our team. This window will close shortly.</p>
         {items.length > 0 && <div className="lr-enq-success-summary">
           {items.map(item => <span key={item.slug}>{item.quantity} × {item.name}</span>)}
           <b>Total {money(sent.totalPaise ?? total)}</b>
@@ -225,35 +239,40 @@ function EnquiryModal({ request, store, onClose }) {
             {remembered?.name && <p className="lr-enq-remembered"><Sparkles size={14} /> We remembered your details from last time. You can edit them below.</p>}
 
             <label className={'lr-enq-field' + (errors.name ? ' invalid' : '')}>
-              <span>Full name <em>*</em></span>
-              <div><UserRound /><input ref={nameRef} value={form.name} maxLength={120} autoComplete="name"
+              <span>Full name <em aria-hidden="true">*</em></span>
+              <div><UserRound /><input ref={nameRef} value={form.name} maxLength={120} autoComplete="name" required
+                aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'lr-enq-name-error' : undefined}
                 placeholder="Enter your full name" onChange={event => set('name', event.target.value)} /></div>
-              {errors.name && <small className="lr-enq-error">{errors.name}</small>}
+              {errors.name && <small id="lr-enq-name-error" className="lr-enq-error">{errors.name}</small>}
             </label>
 
             <label className={'lr-enq-field' + (errors.phone ? ' invalid' : '')}>
-              <span>WhatsApp number <em>*</em></span>
-              <div className="lr-enq-phone"><i>+91</i><input value={form.phone} type="tel" inputMode="numeric"
-                autoComplete="tel-national" maxLength={10} placeholder="10-digit mobile number"
+              <span>Mobile number <em aria-hidden="true">*</em></span>
+              <div className="lr-enq-phone"><i>+91</i><input ref={phoneRef} value={form.phone} type="tel" inputMode="numeric" required
+                aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'lr-enq-phone-error' : undefined}
+                autoComplete="tel-national" maxLength={10} placeholder="10-digit WhatsApp number"
                 onChange={event => set('phone', event.target.value.replace(/\D/g, '').slice(0, 10))} /></div>
-              {errors.phone && <small className="lr-enq-error">{errors.phone}</small>}
+              {errors.phone && <small id="lr-enq-phone-error" className="lr-enq-error">{errors.phone}</small>}
             </label>
 
-            <div className="lr-enq-row">
-              <label className={'lr-enq-field' + (errors.city ? ' invalid' : '')}>
-                <span>City <small>optional</small></span>
-                <div><MapPin /><input value={form.city} maxLength={80} autoComplete="address-level2"
-                  placeholder="Your city" onChange={event => set('city', event.target.value)} /></div>
-                {errors.city && <small className="lr-enq-error">{errors.city}</small>}
-              </label>
-              <label className={'lr-enq-field' + (errors.email ? ' invalid' : '')}>
-                <span>Email <small>optional</small></span>
-                <div><Mail /><input value={form.email} type="email" maxLength={254} autoComplete="email"
-                  aria-describedby="lr-enq-email-help" placeholder="you@example.com" onChange={event => set('email', event.target.value)} /></div>
-                <small id="lr-enq-email-help">Enter your email to receive an enquiry summary.</small>
-                {errors.email && <small className="lr-enq-error">{errors.email}</small>}
-              </label>
-            </div>
+            <label className={'lr-enq-field' + (errors.email ? ' invalid' : '')}>
+              <span>Email address <em aria-hidden="true">*</em></span>
+              <div><Mail /><input ref={emailRef} value={form.email} type="email" maxLength={254} autoComplete="email" required
+                aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'lr-enq-email-error' : 'lr-enq-email-help'}
+                placeholder="you@example.com" onChange={event => set('email', event.target.value)} /></div>
+              <small id="lr-enq-email-help">We’ll send your enquiry confirmation to this email address.</small>
+              {errors.email && <small id="lr-enq-email-error" className="lr-enq-error">{errors.email}</small>}
+            </label>
+
+            <label className={'lr-enq-field' + (errors.address ? ' invalid' : '')}>
+              <span>Complete address <em aria-hidden="true">*</em></span>
+              <textarea ref={addressRef} value={form.address} maxLength={500} autoComplete="street-address" rows={3} required
+                aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'lr-enq-address-error' : 'lr-enq-address-help'}
+                placeholder="House/flat, street, locality, landmark and PIN code"
+                onChange={event => set('address', event.target.value)} />
+              <small id="lr-enq-address-help">Include your street, area and PIN code for delivery.</small>
+              {errors.address && <small id="lr-enq-address-error" className="lr-enq-error">{errors.address}</small>}
+            </label>
 
             <p className="lr-enq-privacy">
               By continuing you agree that we may contact you about this enquiry by email or WhatsApp. Your details are used only to

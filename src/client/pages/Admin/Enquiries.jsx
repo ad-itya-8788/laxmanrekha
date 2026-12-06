@@ -115,7 +115,11 @@ function EnquiryDetail({ id, onClose, onChanged }) {
         <div className="adm-enquiry-top">
           <div className="adm-enquiry-customer">
             <span className="adm-avatar xl">{enquiry.customer_name?.slice(0, 2).toUpperCase()}</span>
-            <div><strong>{enquiry.customer_name}</strong><small>{enquiry.phone}{enquiry.city ? ' · ' + enquiry.city : ''}</small>{enquiry.email && <small>{enquiry.email}</small>}</div>
+            <div><strong>{enquiry.customer_name}</strong><small>{enquiry.phone}</small>
+              {enquiry.email && <small>{enquiry.email}</small>}
+              {enquiry.address && <small style={{ overflowWrap: 'anywhere', maxWidth: '360px' }}>Address: {enquiry.address}</small>}
+              {!enquiry.address && enquiry.city && <small>City: {enquiry.city}</small>}
+            </div>
             <a className="adm-btn tiny secondary" href={whatsappContact(enquiry.phone, whatsappMessage(enquiry, data.items))} target="_blank" rel="noreferrer"><MessageCircle size={14} /> WhatsApp</a>
           </div>
           <div className="adm-enquiry-status">

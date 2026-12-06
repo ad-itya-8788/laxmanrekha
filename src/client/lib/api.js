@@ -1,7 +1,19 @@
 import { bumpStoreVersion } from './store-cache.js';
 
 function csrf() {
-  return document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN='))?.slice(11) ?? '';
+  const entry = document.cookie.split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith('XSRF-TOKEN='));
+  if (!entry) return '';
+  try {
+    return decodeURIComponent(entry.slice('XSRF-TOKEN='.length));
+  } catch {
+    return '';
+  }
+}
+
+function redirectToLogin() {
+  if (typeof window === 'undefined' || window.location.pathname === '/admin/login') return;
+  const returnTo = window.location.pathname + window.location.search;
+  window.location.replace('/admin/login?returnTo=' + encodeURIComponent(returnTo));
 }
 
 export class ApiError extends Error {
@@ -12,32 +24,42 @@ export class ApiError extends Error {
   }
 }
 
-export async function adminApi(url, { method = 'GET', body } = {}) {
+export async function adminApi(url, { method = 'GET', body, csrfRetried = false } = {}) {
+  const requestMethod = method.toUpperCase();
   let response;
   try {
     response = await fetch(url, {
-    method,
+    method: requestMethod,
     credentials: 'same-origin',
     headers: {
       Accept: 'application/json',
-      ...(body ? { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf() } : { 'X-XSRF-TOKEN': csrf() }),
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      'X-XSRF-TOKEN': csrf(),
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(/\/emails\/[^/]+\/send$/.test(url) ? 70000 : 30000),
     });
   } catch (error) {
+    if (error.name === 'AbortError') throw error;
     throw new ApiError(error.name === 'TimeoutError'
       ? 'The request timed out. Check the current record before trying again.'
       : 'Could not connect to the store. Check your connection and try again.');
   }
-  if (response.redirected && new URL(response.url).pathname === '/admin/login') {
-    throw new ApiError('Your session expired. Sign in again.', {}, 401);
-  }
   const data = await response.json().catch(() => null);
+  if (response.status === 401 || (response.redirected && new URL(response.url).pathname === '/admin/login')) {
+    redirectToLogin();
+    throw new ApiError('Your admin session expired. Redirecting to sign in.', {}, 401);
+  }
+  if (response.status === 419) {
+    if (requestMethod === 'GET' && !csrfRetried) {
+      return adminApi(url, { method: requestMethod, body, csrfRetried: true });
+    }
+    throw new ApiError(data?.message || 'Your security token was refreshed. Please retry this action.', data?.errors, 419);
+  }
   if (!response.ok || data?.ok !== true) {
     throw new ApiError(data?.message || 'The server returned an unexpected response. Please try again.', data?.errors, response.status);
   }
-  if (method !== 'GET' && /^\/admin\/(?:products|categories|collections|banners|settings)/.test(url)) {
+  if (requestMethod !== 'GET' && /^\/admin\/(?:products|categories|collections|banners|settings)/.test(url)) {
     bumpStoreVersion();
   }
   return data;

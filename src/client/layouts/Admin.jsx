@@ -137,6 +137,10 @@ export default function Admin({ children }) {
     if (props.notice) toast.success(props.notice);
   }, [props.notice]);
 
+  useEffect(() => {
+    if (props.errors?.auth) toast.error(props.errors.auth);
+  }, [props.errors]);
+
   const loadNotifications = async () => {
     try {
       setLoadingNotifications(true);
