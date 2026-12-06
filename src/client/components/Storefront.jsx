@@ -82,7 +82,6 @@ function EnquiryModal({ request, store, onClose }) {
   const delivery = productDelivery(store);
   const estimatedTotal = total + delivery.chargePaise;
   const savedSubtotal = Number(sent?.totalPaise ?? total) || 0;
-  const savedDelivery = productDelivery(store);
 
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
 
@@ -236,8 +235,8 @@ function EnquiryModal({ request, store, onClose }) {
           {items.length > 0 && <div className="lr-enq-success-summary">
             {items.map(item => <span key={item.slug}>{item.quantity} × {item.name}</span>)}
             <div><span>Subtotal</span><b>{money(savedSubtotal)}</b></div>
-            <div><span>Delivery charge</span><b>{money(savedDelivery.chargePaise)}</b></div>
-            <strong><span>Estimated total</span><b>{money(savedSubtotal + savedDelivery.chargePaise)}</b></strong>
+            <div><span>Delivery charge</span><b>{money(delivery.chargePaise)}</b></div>
+            <strong><span>Estimated total</span><b>{money(savedSubtotal + delivery.chargePaise)}</b></strong>
           </div>}
           <a className="lr-enq-wa" href={sent.whatsappUrl} target="_blank" rel="noreferrer">
             <MessageCircle size={18} /> Continue on WhatsApp <ArrowRight size={17} />
@@ -276,7 +275,7 @@ function EnquiryModal({ request, store, onClose }) {
                   <b className="lr-enq-line">{money(item.price_paise * item.quantity)}</b>
                 </div>)}
               </div>}
-              {!general &&               <div className="lr-enq-breakdown">
+              {!general && <div className="lr-enq-breakdown">
                 <div><span>Subtotal</span><b>{money(total)}</b></div>
                 <div className="lr-enq-delivery-charge" role="status">
                     <span><Truck size={15} aria-hidden="true" />Delivery charge</span>
