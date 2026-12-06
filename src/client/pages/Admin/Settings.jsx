@@ -22,7 +22,6 @@ export default function Settings({ settings }) {
     facebook_url: settings.facebook_url ?? '',
     youtube_url: settings.youtube_url ?? '',
     delivery_charge: rupees(settings.delivery_charge_paise ?? 0),
-    free_delivery_threshold: rupees(settings.free_delivery_threshold_paise ?? 0),
     stock_deduction_stage: settings.stock_deduction_stage ?? 'confirmed',
     return_policy: settings.return_policy ?? '',
     privacy_policy: settings.privacy_policy ?? '',
@@ -53,7 +52,6 @@ export default function Settings({ settings }) {
       const body = {
         ...form,
         delivery_charge_paise: Math.round((Number(form.delivery_charge) || 0) * 100),
-        free_delivery_threshold_paise: Math.round((Number(form.free_delivery_threshold) || 0) * 100),
       };
       const data = await adminApi('/admin/settings', { method: 'POST', body });
       toast.success(data.message);
@@ -64,7 +62,7 @@ export default function Settings({ settings }) {
       if (Object.keys(error.errors || {}).length) {
         const keys = Object.keys(error.errors);
         if (keys.some(key => ['return_policy', 'privacy_policy', 'announcement_bar'].includes(key))) setTab('content');
-        else if (keys.some(key => ['delivery_charge_paise', 'free_delivery_threshold_paise', 'stock_deduction_stage'].includes(key))) setTab('delivery');
+        else if (keys.some(key => ['delivery_charge_paise', 'stock_deduction_stage'].includes(key))) setTab('delivery');
         else setTab('store');
       }
     } finally { setSaving(false); }
@@ -143,16 +141,13 @@ export default function Settings({ settings }) {
 
       {tab === 'delivery' && <div className="adm-settings-panels">
         <section className="adm-card">
-          <header className="adm-card-head"><div><h2>Delivery charges</h2><p>Shown on product pages and applied when enquiries are converted into orders.</p></div><Truck size={17} className="adm-gold" /></header>
-          <div className="adm-form-row">
+          <header className="adm-card-head"><div><h2>Delivery charge</h2><p>Shown on product pages and included when enquiries are converted into orders.</p></div><Truck size={17} className="adm-gold" /></header>
+          <div className="adm-form-grid single">
             <Field label="Delivery charge (₹)" error={errors.delivery_charge_paise}>
               <input inputMode="decimal" value={form.delivery_charge} onChange={event => set('delivery_charge', event.target.value)} />
             </Field>
-            <Field label="Free delivery above (₹)" error={errors.free_delivery_threshold_paise} hint="Set 0 to always charge delivery.">
-              <input inputMode="decimal" value={form.free_delivery_threshold} onChange={event => set('free_delivery_threshold', event.target.value)} />
-            </Field>
           </div>
-          <div className="adm-info-strip"><Info size={16} /><span>Product pages show the configured charge or free delivery above the threshold. The final amount is confirmed on WhatsApp; no online payment is collected.</span></div>
+          <div className="adm-info-strip"><Info size={16} /><span>The configured delivery charge is always applied. The final amount is confirmed on WhatsApp; no online payment is collected.</span></div>
         </section>
         <section className="adm-card">
           <header className="adm-card-head"><div><h2>Stock deduction</h2><p>Choose when order quantities reduce product stock.</p></div><PackageCheck size={17} className="adm-gold" /></header>
@@ -176,8 +171,8 @@ export default function Settings({ settings }) {
       {tab === 'content' && <div className="adm-settings-panels">
         <section className="adm-card">
           <header className="adm-card-head"><div><h2>Announcement bar</h2><p>One message per line. The storefront rotates through them.</p></div><MessageCircle size={17} className="adm-gold" /></header>
-          <Field label="Announcements" error={errors.announcement_bar} hint="Example: Free delivery above ₹499">
-            <textarea rows={4} maxLength={8000} value={form.announcement_bar} onChange={event => set('announcement_bar', event.target.value)} placeholder={'Free delivery above ₹499\\nHandcrafted with care'} />
+          <Field label="Announcements" error={errors.announcement_bar} hint="Short updates shown above the store header.">
+            <textarea rows={4} maxLength={8000} value={form.announcement_bar} onChange={event => set('announcement_bar', event.target.value)} placeholder={'New season arrivals\\nHandcrafted with care'} />
           </Field>
         </section>
         <section className="adm-card">

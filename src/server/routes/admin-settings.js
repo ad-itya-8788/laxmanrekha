@@ -26,7 +26,7 @@ settingsAdmin.post('/settings', async (req, res) => {
     const value = String(merged[key] || '');
     if (value && !/^https:\/\/[^\s]+$/i.test(value)) errors[key] = 'Use a full https:// link.';
   }
-  for (const key of ['delivery_charge_paise', 'free_delivery_threshold_paise']) {
+  for (const key of ['delivery_charge_paise']) {
     const value = Number(merged[key]);
     if (!Number.isInteger(value) || value < 0 || value > 100000000) errors[key] = 'Enter a valid amount of zero or more.';
   }

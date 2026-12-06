@@ -11,7 +11,6 @@ export const settingDefaults = {
   facebook_url: '',
   youtube_url: '',
   delivery_charge_paise: '0',
-  free_delivery_threshold_paise: '49900',
   stock_deduction_stage: 'confirmed',
   return_policy: '',
   privacy_policy: '',
@@ -56,11 +55,9 @@ export async function getSettings() {
 
 export function normalizeSettings(values) {
   const deliveryCharge = Number(values.delivery_charge_paise);
-  const freeThreshold = Number(values.free_delivery_threshold_paise);
   return {
     ...values,
     delivery_charge_paise: Number.isFinite(deliveryCharge) && deliveryCharge >= 0 ? Math.round(deliveryCharge) : 0,
-    free_delivery_threshold_paise: Number.isFinite(freeThreshold) && freeThreshold >= 0 ? Math.round(freeThreshold) : 0,
     store_available: values.store_available === 'true',
     stock_deduction_stage: values.stock_deduction_stage === 'pending' ? 'pending' : 'confirmed',
     announcements: String(values.announcement_bar || '').split(/\r?\n|\|/).map(item => item.trim()).filter(Boolean),
@@ -80,7 +77,6 @@ export function publicStore(settings) {
     facebookUrl: settings.facebook_url,
     youtubeUrl: settings.youtube_url,
     deliveryChargePaise: settings.delivery_charge_paise,
-    freeDeliveryThresholdPaise: settings.free_delivery_threshold_paise,
     returnPolicy: settings.return_policy,
     privacyPolicy: settings.privacy_policy,
     announcements: settings.announcements,

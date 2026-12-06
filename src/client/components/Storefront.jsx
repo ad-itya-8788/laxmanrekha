@@ -4,8 +4,8 @@ import React, {
 import { Link } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
-  ArrowRight, CheckCircle2, Loader2, Mail, MessageCircle, Package,
-  ShieldCheck, Sparkles, Truck, UserRound, X,
+  ArrowRight, CheckCircle2, Loader2, Mail, MapPin, MessageCircle, Package,
+  Phone, ShieldCheck, Sparkles, Truck, UserRound, X,
 } from 'lucide-react';
 import { money } from '../lib/format.js';
 import { productDelivery } from '../lib/delivery.js';
@@ -67,43 +67,79 @@ function EnquiryModal({ request, store, onClose }) {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(null);
+  const [closing, setClosing] = useState(false);
+  const [viewportHeight, setViewportHeight] = useState(null);
   const keyRef = useRef(request.key || idempotencyKey());
   const nameRef = useRef(null);
   const phoneRef = useRef(null);
   const emailRef = useRef(null);
   const addressRef = useRef(null);
   const cardRef = useRef(null);
+  const closeTimerRef = useRef(null);
   const total = items.reduce((sum, item) => sum + item.price_paise * item.quantity, 0);
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   const general = request.general || items.length === 0;
-  const delivery = productDelivery(store, { price_paise: total });
+  const delivery = productDelivery(store);
+  const estimatedTotal = total + delivery.chargePaise;
+  const savedSubtotal = Number(sent?.totalPaise ?? total) || 0;
+  const savedDelivery = productDelivery(store);
 
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
 
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const focus = window.setTimeout(() => nameRef.current?.focus(), 120);
-    const key = event => { if (event.key === 'Escape' && !busy) onClose(); };
-    window.addEventListener('keydown', key);
     return () => {
-      window.clearTimeout(focus);
       document.body.style.overflow = previous;
-      window.removeEventListener('keydown', key);
     };
-  }, [busy, onClose]);
+  }, []);
+
+  useEffect(() => {
+    const focus = window.setTimeout(() => nameRef.current?.focus(), 120);
+    return () => window.clearTimeout(focus);
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    const updateHeight = () => setViewportHeight(Math.round(viewport.height));
+    updateHeight();
+    viewport.addEventListener('resize', updateHeight);
+    return () => viewport.removeEventListener('resize', updateHeight);
+  }, []);
+
+  const closeModal = useCallback(() => {
+    if (busy || closing) return;
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(onClose, 180);
+  }, [busy, closing, onClose]);
+
+  useEffect(() => {
+    const key = event => { if (event.key === 'Escape') closeModal(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [closeModal]);
+
+  useEffect(() => () => {
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!sent) return undefined;
-    const timer = window.setTimeout(onClose, 6000);
+    const timer = window.setTimeout(closeModal, 6000);
     return () => window.clearTimeout(timer);
-  }, [sent, onClose]);
+  }, [sent, closeModal]);
 
   const changeQty = (slug, amount) => setItems(current => current.map(item => (
     item.slug === slug
       ? { ...item, quantity: Math.max(1, Math.min(99, item.quantity + amount)) }
       : item
   )));
+
+  const keepFieldVisible = event => {
+    const field = event.currentTarget;
+    window.requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+  };
 
   const validate = () => {
     const next = {};
@@ -184,112 +220,128 @@ function EnquiryModal({ request, store, onClose }) {
     window.setTimeout(() => nameRef.current?.focus(), 80);
   };
 
-  return <div className="lr-enq">
-    <button type="button" className="lr-enq-shade" aria-label="Close enquiry" onClick={busy ? undefined : onClose} />
+  return <div className={'lr-enq' + (closing ? ' is-closing' : '')}
+    style={viewportHeight ? { '--lr-enq-vh': viewportHeight + 'px' } : undefined}>
+    <button type="button" className="lr-enq-shade" aria-label="Close enquiry" onClick={closeModal} disabled={busy} />
     <div ref={cardRef} className="lr-enq-card" role="dialog" aria-modal="true" aria-labelledby="lr-enq-title">
-      <button type="button" className="lr-enq-close" onClick={busy ? undefined : onClose} aria-label="Close enquiry"><X /></button>
+      <button type="button" className="lr-enq-close" onClick={closeModal} aria-label="Close enquiry" disabled={busy || closing}><X size={18} /></button>
 
-      {sent ? <div className="lr-enq-success">
-        <span className="lr-enq-check"><CheckCircle2 /></span>
-        <span className="lr-enq-eyebrow"><Sparkles size={14} /> Enquiry saved</span>
-        <h2 id="lr-enq-title">{sent.duplicate ? 'Your enquiry is already saved' : 'Almost done — continue on WhatsApp'}</h2>
-        <p>Your reference is <strong>{sent.reference}</strong>. We’ve saved your enquiry and sent it to our team. This window will close shortly.</p>
-        {items.length > 0 && <div className="lr-enq-success-summary">
-          {items.map(item => <span key={item.slug}>{item.quantity} × {item.name}</span>)}
-          <b>Total {money(sent.totalPaise ?? total)}</b>
-        </div>}
-        <a className="lr-enq-wa" href={sent.whatsappUrl} target="_blank" rel="noreferrer">
-          <MessageCircle /> Continue on WhatsApp <ArrowRight />
-        </a>
-        <p className="lr-enq-success-note">WhatsApp opens with your enquiry details already written. Just tap send there.</p>
-        <button type="button" className="lr-enq-edit" onClick={editAgain}>Edit details and submit again</button>
-      </div> : <>
+      {sent ? <>
+        <header className="lr-enq-head lr-enq-head-success">
+          <span className="lr-enq-eyebrow"><CheckCircle2 size={14} /> Enquiry saved</span>
+          <h2 id="lr-enq-title">{sent.duplicate ? 'Your enquiry is already saved' : 'Continue on WhatsApp'}</h2>
+          <p>Reference <strong>{sent.reference}</strong> · Your enquiry and emails are saved.</p>
+        </header>
+        <div className="lr-enq-scroll lr-enq-success">
+          {items.length > 0 && <div className="lr-enq-success-summary">
+            {items.map(item => <span key={item.slug}>{item.quantity} × {item.name}</span>)}
+            <div><span>Subtotal</span><b>{money(savedSubtotal)}</b></div>
+            <div><span>Delivery charge</span><b>{money(savedDelivery.chargePaise)}</b></div>
+            <strong><span>Estimated total</span><b>{money(savedSubtotal + savedDelivery.chargePaise)}</b></strong>
+          </div>}
+          <a className="lr-enq-wa" href={sent.whatsappUrl} target="_blank" rel="noreferrer">
+            <MessageCircle size={18} /> Continue on WhatsApp <ArrowRight size={17} />
+          </a>
+          <p className="lr-enq-success-note">WhatsApp opens with your enquiry details already written. Just tap send there.</p>
+          <button type="button" className="lr-enq-edit" onClick={editAgain}>Edit details and submit again</button>
+        </div>
+      </> : <>
         <header className="lr-enq-head">
-          <span className="lr-enq-eyebrow"><ShieldCheck size={14} /> Secure enquiry · {store?.storeName || 'LaxmanRekha Accessories'}</span>
+          <span className="lr-enq-eyebrow"><ShieldCheck size={14} /> Secure enquiry</span>
           <h2 id="lr-enq-title">{general ? 'How can we help you?' : 'Complete your enquiry'}</h2>
-          <p>Share your details once. We save your enquiry safely and open WhatsApp with everything filled in.</p>
+          <p>We’ll confirm delivery and payment with you on WhatsApp.</p>
         </header>
 
-        <div className="lr-enq-body">
-          <section className="lr-enq-summary" aria-label="Enquiry summary">
-            <div className="lr-enq-summary-head">
-              <span><Package size={16} /> {general ? 'General enquiry' : count + (count === 1 ? ' item' : ' items')}</span>
-              {!general && <b>{money(total)}</b>}
-            </div>
-            {general ? <div className="lr-enq-general">
-              <MessageCircle />
-              <p>Ask about availability, delivery, styling or anything else. We usually reply on WhatsApp within store hours.</p>
-            </div> : <div className="lr-enq-items">
-              {items.map(item => <div className="lr-enq-item" key={item.slug}>
-                <span className="lr-enq-thumb">{item.thumbnail ? <img src={item.thumbnail} alt="" /> : <Package size={18} />}</span>
-                <div className="lr-enq-item-copy">
-                  <strong>{item.name}</strong>
-                  <small>{item.category} · {money(item.price_paise)}</small>
-                  <div className="lr-enq-qty">
-                    <button type="button" onClick={() => changeQty(item.slug, -1)} aria-label={'Decrease ' + item.name + ' quantity'}>−</button>
-                    <b>{item.quantity}</b>
-                    <button type="button" onClick={() => changeQty(item.slug, 1)} aria-label={'Increase ' + item.name + ' quantity'}>+</button>
+        <form id="lr-enq-form" className="lr-enq-form" onSubmit={submit} noValidate>
+          <div className="lr-enq-scroll">
+            <section className="lr-enq-summary" aria-label="Enquiry summary">
+              <div className="lr-enq-summary-head">
+                <span><Package size={15} /> {general ? 'General enquiry' : count + (count === 1 ? ' item' : ' items')}</span>
+              </div>
+              {general ? <div className="lr-enq-general">
+                <MessageCircle size={18} />
+                <p>Ask about availability, delivery, styling or anything else. We usually reply on WhatsApp within store hours.</p>
+              </div> : <div className="lr-enq-items">
+                {items.map(item => <div className="lr-enq-item" key={item.slug}>
+                  <span className="lr-enq-thumb">{item.thumbnail ? <img src={item.thumbnail} alt="" /> : <Package size={18} />}</span>
+                  <div className="lr-enq-item-copy">
+                    <strong>{item.name}</strong>
+                    <small>{item.category} · {money(item.price_paise)}</small>
+                    <div className="lr-enq-qty">
+                      <button type="button" onClick={() => changeQty(item.slug, -1)} aria-label={'Decrease ' + item.name + ' quantity'}>−</button>
+                      <b key={item.quantity} className="lr-enq-qty-value">{item.quantity}</b>
+                      <button type="button" onClick={() => changeQty(item.slug, 1)} aria-label={'Increase ' + item.name + ' quantity'}>+</button>
+                    </div>
                   </div>
+                  <b className="lr-enq-line">{money(item.price_paise * item.quantity)}</b>
+                </div>)}
+              </div>}
+              {!general &&               <div className="lr-enq-breakdown">
+                <div><span>Subtotal</span><b>{money(total)}</b></div>
+                <div className="lr-enq-delivery-charge" role="status">
+                    <span><Truck size={15} aria-hidden="true" />Delivery charge</span>
+                    <b>{money(delivery.chargePaise)}</b>
                 </div>
-                <b className="lr-enq-line">{money(item.price_paise * item.quantity)}</b>
-              </div>)}
-            </div>}
-            {!general && <p className="lr-enq-delivery-charge" role="status"><Truck size={15} aria-hidden="true" /><span>{delivery.label}</span></p>}
-            <p className="lr-enq-delivery"><ShieldCheck size={15} /> No payment is collected online. Delivery and payment are confirmed with you on WhatsApp.</p>
-          </section>
+              </div>}
+            </section>
 
-          <form className="lr-enq-form" onSubmit={submit} noValidate>
-            {remembered?.name && <p className="lr-enq-remembered"><Sparkles size={14} /> We remembered your details from last time. You can edit them below.</p>}
+            <div className="lr-enq-fields">
+              {remembered?.name && <p className="lr-enq-remembered"><Sparkles size={13} /> We remembered your details. You can edit them below.</p>}
 
-            <label className={'lr-enq-field' + (errors.name ? ' invalid' : '')}>
-              <span>Full name <em aria-hidden="true">*</em></span>
-              <div><UserRound /><input ref={nameRef} value={form.name} maxLength={120} autoComplete="name" required
-                aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'lr-enq-name-error' : undefined}
-                placeholder="Enter your full name" onChange={event => set('name', event.target.value)} /></div>
-              {errors.name && <small id="lr-enq-name-error" className="lr-enq-error">{errors.name}</small>}
-            </label>
+              <label className={'lr-enq-field' + (errors.name ? ' invalid' : '')}>
+                <span>Full name <em aria-hidden="true">*</em></span>
+                <div><UserRound size={16} /><input ref={nameRef} value={form.name} maxLength={120} autoComplete="name" required
+                  aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'lr-enq-name-error' : undefined}
+                  placeholder="Enter your full name" onFocus={keepFieldVisible} onChange={event => set('name', event.target.value)} /></div>
+                {errors.name && <small id="lr-enq-name-error" className="lr-enq-error">{errors.name}</small>}
+              </label>
 
-            <label className={'lr-enq-field' + (errors.phone ? ' invalid' : '')}>
-              <span>Mobile number <em aria-hidden="true">*</em></span>
-              <div className="lr-enq-phone"><i>+91</i><input ref={phoneRef} value={form.phone} type="tel" inputMode="numeric" required
-                aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'lr-enq-phone-error' : undefined}
-                autoComplete="tel-national" maxLength={10} placeholder="10-digit WhatsApp number"
-                onChange={event => set('phone', event.target.value.replace(/\D/g, '').slice(0, 10))} /></div>
-              {errors.phone && <small id="lr-enq-phone-error" className="lr-enq-error">{errors.phone}</small>}
-            </label>
+              <label className={'lr-enq-field' + (errors.phone ? ' invalid' : '')}>
+                <span>Mobile number <em aria-hidden="true">*</em></span>
+                <div className="lr-enq-phone"><Phone size={16} /><i>+91</i><input ref={phoneRef} value={form.phone} type="tel" inputMode="numeric" required
+                  aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'lr-enq-phone-error' : undefined}
+                  autoComplete="tel-national" maxLength={10} placeholder="10-digit WhatsApp number"
+                  onFocus={keepFieldVisible} onChange={event => set('phone', event.target.value.replace(/\D/g, '').slice(0, 10))} /></div>
+                {errors.phone && <small id="lr-enq-phone-error" className="lr-enq-error">{errors.phone}</small>}
+              </label>
 
-            <label className={'lr-enq-field' + (errors.email ? ' invalid' : '')}>
-              <span>Email address <em aria-hidden="true">*</em></span>
-              <div><Mail /><input ref={emailRef} value={form.email} type="email" maxLength={254} autoComplete="email" required
-                aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'lr-enq-email-error' : 'lr-enq-email-help'}
-                placeholder="you@example.com" onChange={event => set('email', event.target.value)} /></div>
-              <small id="lr-enq-email-help">We’ll send your enquiry confirmation to this email address.</small>
-              {errors.email && <small id="lr-enq-email-error" className="lr-enq-error">{errors.email}</small>}
-            </label>
+              <label className={'lr-enq-field' + (errors.email ? ' invalid' : '')}>
+                <span>Email address <em aria-hidden="true">*</em></span>
+                <div><Mail size={16} /><input ref={emailRef} value={form.email} type="email" maxLength={254} autoComplete="email" required
+                  aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'lr-enq-email-error' : 'lr-enq-email-help'}
+                  placeholder="you@example.com" onFocus={keepFieldVisible} onChange={event => set('email', event.target.value)} /></div>
+                <small id="lr-enq-email-help">We’ll send your enquiry confirmation to this email address.</small>
+                {errors.email && <small id="lr-enq-email-error" className="lr-enq-error">{errors.email}</small>}
+              </label>
 
-            <label className={'lr-enq-field' + (errors.address ? ' invalid' : '')}>
-              <span>Complete address <em aria-hidden="true">*</em></span>
-              <textarea ref={addressRef} value={form.address} maxLength={500} autoComplete="street-address" rows={3} required
-                aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'lr-enq-address-error' : 'lr-enq-address-help'}
-                placeholder="House/flat, street, locality, landmark and PIN code"
-                onChange={event => set('address', event.target.value)} />
-              <small id="lr-enq-address-help">Include your street, area and PIN code for delivery.</small>
-              {errors.address && <small id="lr-enq-address-error" className="lr-enq-error">{errors.address}</small>}
-            </label>
+              <label className={'lr-enq-field' + (errors.address ? ' invalid' : '')}>
+                <span>Complete address <em aria-hidden="true">*</em></span>
+                <div className="lr-enq-textarea-wrap"><MapPin size={16} /><textarea ref={addressRef} value={form.address} maxLength={500} autoComplete="street-address" rows={2} required
+                  aria-invalid={Boolean(errors.address)} aria-describedby={errors.address ? 'lr-enq-address-error' : 'lr-enq-address-help'}
+                  placeholder="House/flat, street, locality, landmark and PIN code"
+                  onFocus={keepFieldVisible} onChange={event => set('address', event.target.value)} /></div>
+                <small id="lr-enq-address-help">Include your street, area and PIN code for delivery.</small>
+                {errors.address && <small id="lr-enq-address-error" className="lr-enq-error">{errors.address}</small>}
+              </label>
 
-            <p className="lr-enq-privacy">
-              By continuing you agree that we may contact you about this enquiry by email or WhatsApp. Your details are used only to
-              answer your enquiry, are never sold, and can be deleted on request. Read our <Link href="/privacy" prefetch="hover" cacheFor="1m">privacy policy</Link> and <Link href="/returns" prefetch="hover" cacheFor="1m">delivery &amp; returns policy</Link>.
-            </p>
+              <p className="lr-enq-privacy">
+                By continuing, you agree we may contact you about this enquiry. Your details are used only to answer your enquiry,
+                are never sold, and can be deleted on request.
+                Read our <Link href="/privacy" prefetch="hover" cacheFor="1m">privacy policy</Link> and <Link href="/returns" prefetch="hover" cacheFor="1m">delivery &amp; returns policy</Link>.
+              </p>
+            </div>
+          </div>
 
+          <footer className="lr-enq-footer">
+            {!general && <div className="lr-enq-estimated"><span>Estimated total</span><strong>{money(estimatedTotal)}</strong></div>}
+            <p className="lr-enq-payment-note"><ShieldCheck size={13} /> No online payment is collected. Safe to retry; your enquiry is saved once.</p>
             <button type="submit" className="lr-enq-submit" disabled={busy}>
-              {busy ? <Loader2 className="lr-spin" /> : <MessageCircle />}
-              {busy ? 'Saving your enquiry…' : 'Save & continue on WhatsApp'}
-              {!busy && <ArrowRight />}
+              {busy ? <Loader2 className="lr-spin" /> : <MessageCircle size={18} />}
+              {busy ? 'Saving your enquiry…' : 'Continue on WhatsApp'}
+              {!busy && <ArrowRight size={17} />}
             </button>
-            <p className="lr-enq-safe">Safe to retry. Your enquiry is saved once, even if the connection drops.</p>
-          </form>
-        </div>
+          </footer>
+        </form>
       </>}
     </div>
   </div>;

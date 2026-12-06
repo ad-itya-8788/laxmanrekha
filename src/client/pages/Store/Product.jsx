@@ -79,7 +79,7 @@ function ProductView({ product, categories, store }) {
   const thumbs = Array.isArray(product.thumbs) ? product.thumbs : [];
   const [selectedQuantity, setQuantity] = useState(1);
   const quantity = Math.min(selectedQuantity, Math.max(1, maxQuantity));
-  const delivery = productDelivery(store, product, quantity);
+  const delivery = productDelivery(store);
   const [wishlist, setWishlist] = useState([]);
   const wishlisted = wishlist.includes(product.slug);
   const toggleWishlist = () => {

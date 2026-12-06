@@ -26,7 +26,7 @@ const priceLabel = paise => '₹' + new Intl.NumberFormat('en-IN', {
 function homeHeader(store) {
   const name = store?.storeName || 'LaxmanRekha Accessories';
   const [first, ...rest] = name.split(' ');
-  const announcement = store?.announcements?.[0] || 'Free Delivery on Orders Above ₹499';
+  const announcement = store?.announcements?.[0] || 'Welcome';
   return '<header class="lr-header">' +
     '<div class="lr-announcement"><span>' + escapeHtml(announcement) + '</span></div>' +
     '<div class="lr-bar"><a class="lr-logo" href="/">' +

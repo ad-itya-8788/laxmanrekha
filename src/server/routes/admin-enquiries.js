@@ -143,8 +143,7 @@ enquiriesAdmin.post('/enquiries/:id/convert', async (req, res) => {
       if (!items.length) throw Object.assign(new Error('Add products to the enquiry before converting it.'), { status: 409 });
 
       const subtotal = items.reduce((sum, item) => sum + item.line_total_paise, 0);
-      const delivery = settings.free_delivery_threshold_paise > 0 && subtotal >= settings.free_delivery_threshold_paise
-        ? 0 : settings.delivery_charge_paise;
+      const delivery = settings.delivery_charge_paise;
       const total = subtotal + delivery;
       if (total > 2147483647) throw Object.assign(new Error('The order exceeds the maximum supported amount.'), { status: 422 });
       const orderNumber = await uniqueOrderNumber(client);
