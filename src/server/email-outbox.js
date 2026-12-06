@@ -104,7 +104,57 @@ async function deliverOne(config, limit, targetedId = null) {
 export async function sendEnquiryEmailNow(enquiryId, type, resend) {
   const config = smtpConfig();
   if (!config) return { error: 'Email delivery is not configured.', status: 503 };
+  const existing = await db.query(
+    'SELECT 1 FROM email_outbox WHERE enquiry_id = $1 AND email_type = $2',
+    [enquiryId, type],
+  );
   const settings = resend ? await getSettings() : null;
+  if (!existing.rowCount && !resend) {
+    const { rows: [details] } = await db.query(
+      `SELECT e.id, e.reference, e.source, e.created_at, c.name, c.phone, c.email, c.address, c.city
+       FROM enquiries e JOIN customers c ON c.id = e.customer_id
+       WHERE e.id = $1 AND c.anonymized_at IS NULL`,
+      [enquiryId],
+    );
+    if (!details) return { error: 'This enquiry is no longer available for email.', status: 404 };
+
+    const recipient = type === 'owner' ? config.owner : details.email;
+    if (!recipient) {
+      return {
+        error: type === 'owner' ? 'The owner email address is not configured.' : 'This customer has no email address saved.',
+        status: 409,
+      };
+    }
+
+    const currentSettings = await getSettings();
+    const lines = (await db.query(
+      `SELECT i.product_name, i.product_slug, i.thumbnail_url, i.quantity, i.unit_price_paise, i.line_total_paise,
+         p.description, category.name AS category
+       FROM enquiry_items i
+       LEFT JOIN products p ON p.id = i.product_id
+       LEFT JOIN categories category ON category.id = p.category_id
+       WHERE i.enquiry_id = $1 ORDER BY i.id`,
+      [enquiryId],
+    )).rows;
+    const payload = {
+      reference: details.reference,
+      source: details.source,
+      createdAt: details.created_at,
+      storePhone: currentSettings.whatsapp_number,
+      name: details.name,
+      phone: details.phone,
+      email: details.email,
+      address: details.address,
+      city: details.city,
+      lines,
+    };
+    await db.query(
+      `INSERT INTO email_outbox (enquiry_id, email_type, recipient, payload)
+       VALUES ($1, $2, $3, $4::jsonb) ON CONFLICT (enquiry_id, email_type) DO NOTHING`,
+      [enquiryId, type, recipient, JSON.stringify(payload)],
+    );
+  }
+
   const { rows: [job] } = await db.query(
     `UPDATE email_outbox j SET status = 'pending', attempts = 0, last_error = NULL,
        locked_at = NULL, lease_token = NULL, next_attempt_at = now(), updated_at = now(),

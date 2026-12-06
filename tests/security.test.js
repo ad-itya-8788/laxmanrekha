@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { csrf, requireAdmin, safeAdminReturnTo } from '../src/server/middleware/security.js';
+import express from 'express';
+import session from 'express-session';
+import { csrf, requireAdmin, safeAdminReturnTo, trustedProxyHops } from '../src/server/middleware/security.js';
 
 function response() {
   return {
@@ -24,6 +26,44 @@ test('only known admin pages can be used as post-login destinations', () => {
   assert.equal(safeAdminReturnTo('/admin/products?status=draft'), '/admin/products?status=draft');
   assert.equal(safeAdminReturnTo('https://example.com/admin'), '/admin');
   assert.equal(safeAdminReturnTo('/admin/logout'), '/admin');
+});
+
+test('Vercel always trusts its HTTPS proxy even if TRUST_PROXY is set to zero', async () => {
+  const app = express();
+  app.set('trust proxy', trustedProxyHops(true, '0'));
+  app.use(session({
+    secret: 'test-secret-with-more-than-thirty-two-characters',
+    resave: false,
+    saveUninitialized: false,
+    cookie: { secure: true, sameSite: 'lax' },
+  }));
+  app.get('/', (req, res) => {
+    req.session.csrf = 'initialized';
+    res.sendStatus(200);
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  try {
+    const address = server.address();
+    const response = await fetch('http://127.0.0.1:' + address.port + '/', {
+      headers: { 'X-Forwarded-Proto': 'https' },
+    });
+    const cookies = response.headers.getSetCookie();
+    assert.equal(response.status, 200);
+    assert.ok(cookies.some(cookie => cookie.startsWith('connect.sid=')));
+    assert.ok(cookies.some(cookie => /;\s*secure/i.test(cookie)));
+  } finally {
+    if (server.listening) {
+      server.closeAllConnections();
+      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
+  }
+});
+
+test('local proxy trust remains configurable and rejects invalid hop counts', () => {
+  assert.equal(trustedProxyHops(false, '0'), 0);
+  assert.equal(trustedProxyHops(false, '2'), 2);
+  assert.throws(() => trustedProxyHops(false, '-1'), /TRUST_PROXY/);
 });
 
 test('a stale JSON CSRF token returns 419 and refreshes the readable cookie', () => {

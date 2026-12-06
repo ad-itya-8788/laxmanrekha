@@ -6,7 +6,9 @@ import compression from 'compression';
 import { resolve } from 'node:path';
 import { db } from './db.js';
 import { createInertia } from './inertia.js';
-import { csrf, requireAdmin, secureCookie, token, wantsJson, writeCsrfCookie } from './middleware/security.js';
+import {
+  csrf, requireAdmin, secureCookie, token, trustedProxyHops, wantsJson, writeCsrfCookie,
+} from './middleware/security.js';
 import { store } from './routes/store.js';
 import { api } from './routes/api.js';
 import { auth } from './routes/auth.js';
@@ -29,7 +31,7 @@ if (!Number.isSafeInteger(sessionMaxAge) || sessionMaxAge < 15 * 60 * 1000 || se
 }
 const secure = secureCookie;
 app.disable('x-powered-by');
-app.set('trust proxy', Number(process.env.TRUST_PROXY ?? (hosted ? 1 : 0)));
+app.set('trust proxy', trustedProxyHops(hosted));
 app.use((_req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',

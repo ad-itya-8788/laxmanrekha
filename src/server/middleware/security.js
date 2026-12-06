@@ -4,6 +4,12 @@ import { promisify } from 'node:util';
 const deriveKey = promisify(scrypt);
 export const token = () => randomBytes(32).toString('hex');
 export const secureCookie = process.env.VERCEL === '1' || process.env.COOKIE_SECURE === 'true';
+export function trustedProxyHops(hosted, configured = process.env.TRUST_PROXY) {
+  if (hosted) return 1;
+  const hops = Number(configured ?? 0);
+  if (!Number.isSafeInteger(hops) || hops < 0) throw new Error('TRUST_PROXY must be a non-negative integer.');
+  return hops;
+}
 const adminPages = new Set([
   '/admin', '/admin/products', '/admin/categories', '/admin/customers', '/admin/enquiries',
   '/admin/orders', '/admin/analytics', '/admin/banners', '/admin/collections', '/admin/settings',

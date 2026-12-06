@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
-  ArrowRight, CheckCircle2, Download, Eye, MessageCircle, MessageSquare, Package,
+  ArrowRight, CheckCircle2, Download, Eye, Mail, MessageCircle, MessageSquare, Package,
   Search, ShoppingBag, Trash2, Clock3, MousePointerClick, IndianRupee, Send, BellRing,
 } from 'lucide-react';
 import Admin from '../../layouts/Admin.jsx';
@@ -20,7 +20,7 @@ function whatsappMessage(enquiry, items) {
   return 'Hello ' + enquiry.customer_name + ', this is LaxmanRekha Accessories.\n\nWe are following up on enquiry ' + enquiry.reference + ' for ' + products + '.\n\nPlease let us know if you would like to confirm your order and share delivery details.';
 }
 
-function EnquiryDetail({ id, onClose, onChanged }) {
+function EnquiryDetail({ id, focusEmail, onClose, onChanged }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState('');
@@ -31,6 +31,7 @@ function EnquiryDetail({ id, onClose, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [retryingEmail, setRetryingEmail] = useState('');
   const [resendType, setResendType] = useState('');
+  const emailSection = useRef(null);
 
   const load = async (markRead = false) => {
     try {
@@ -47,6 +48,9 @@ function EnquiryDetail({ id, onClose, onChanged }) {
     } finally { setLoading(false); }
   };
   useEffect(() => { load(true); }, [id]);
+  useEffect(() => {
+    if (focusEmail && !loading) emailSection.current?.scrollIntoView({ block: 'start' });
+  }, [focusEmail, loading]);
 
   const updateStatus = async status => {
     try {
@@ -90,7 +94,10 @@ function EnquiryDetail({ id, onClose, onChanged }) {
     setRetryingEmail(type);
     try {
       const result = await adminApi('/admin/enquiries/' + id + '/emails/' + type + '/send', { method: 'POST', body: { resend } });
-      setData(current => ({ ...current, emails: current.emails.map(email => email.email_type === type ? result.email : email) }));
+      setData(current => ({
+        ...current,
+        emails: [...current.emails.filter(email => email.email_type !== type), result.email],
+      }));
       setResendType('');
       if (result.email.status === 'sent') toast.success('Accepted by the email server.');
       else if (result.email.status === 'failed') toast.error(result.email.last_error || 'Email delivery failed.');
@@ -149,7 +156,7 @@ function EnquiryDetail({ id, onClose, onChanged }) {
           </table></div> : <p className="adm-muted">This is a general enquiry without a selected product.</p>}
         </section>
 
-        <section>
+        <section ref={emailSection}>
           <h3 className="adm-section-title"><Send size={16} /> Email delivery</h3>
           {sameInbox && <p className="adm-muted small">The owner alert and customer acknowledgement for this enquiry went to the same address.</p>}
           <div className="adm-detail-grid">
@@ -173,10 +180,12 @@ function EnquiryDetail({ id, onClose, onChanged }) {
                 </small></li>)}</ul>
               </details>}
               {staleProcessing && <small>The delivery attempt appears interrupted.</small>}
-              {email && (email.status !== 'processing' || staleProcessing) && <button type="button" className="adm-btn tiny secondary"
-                disabled={Boolean(retryingEmail)} onClick={() => email.status === 'sent' ? setResendType(type) : sendEmailNow(type)}>
-                {retryingEmail === type ? 'Sending…' : email.status === 'sent' ? 'Resend email' : staleProcessing ? 'Retry delivery' : 'Send now'}
-              </button>}
+              {!email && type === 'customer' && !enquiry.email && <small>No customer email address is saved.</small>}
+              {(type === 'owner' || Boolean(enquiry.email)) && (!email || email.status !== 'processing' || staleProcessing) &&
+                <button type="button" className="adm-btn tiny secondary"
+                  disabled={Boolean(retryingEmail)} onClick={() => email?.status === 'sent' ? setResendType(type) : sendEmailNow(type)}>
+                  {retryingEmail === type ? 'Sending…' : email?.status === 'sent' ? 'Resend email' : staleProcessing ? 'Retry delivery' : 'Send now'}
+                </button>}
             </div>;
           })}
           </div>
@@ -219,6 +228,7 @@ export default function Enquiries({ enquiries, page, pages, total, filters, rang
       onStart: () => setLoading(true), onFinish: () => setLoading(false),
     });
   };
+  const openEnquiry = (id, focusEmail = false) => setSelected({ id, focusEmail });
   return <Admin>
     <PageHeader title="Enquiries" eyebrow="Sales" subtitle="Customer requests captured before WhatsApp, with full product snapshots."
       actions={<a className="adm-btn secondary" href={'/admin/enquiries/export.csv?' + new URLSearchParams({ search, status: filters.status, source: filters.source, range: range.range })}><Download size={16} /> Export CSV</a>} />
@@ -258,7 +268,7 @@ export default function Enquiries({ enquiries, page, pages, total, filters, rang
             <th>Source</th><th>WhatsApp</th><th>Status</th><th>Created</th><th className="align-right">Actions</th>
           </tr></thead>
           <tbody>{enquiries.map((enquiry, index) => <tr key={enquiry.id} className={!enquiry.is_read ? 'unread-row' : ''} style={{ animationDelay: index * 18 + 'ms' }}>
-            <td><button type="button" className="adm-ref" onClick={() => setSelected(enquiry.id)}>{!enquiry.is_read && <i />}{enquiry.reference}</button></td>
+            <td><button type="button" className="adm-ref" onClick={() => openEnquiry(enquiry.id)}>{!enquiry.is_read && <i />}{enquiry.reference}</button></td>
             <td><div className="adm-product-cell"><span className="adm-avatar">{enquiry.customer_name?.slice(0, 2).toUpperCase()}</span>
               <div><strong>{enquiry.customer_name}</strong><small>{enquiry.phone}</small></div></div></td>
             <td><div className="adm-product-cell compact">
@@ -272,7 +282,9 @@ export default function Enquiries({ enquiries, page, pages, total, filters, rang
             <td><Badge tone={statusTone(enquiry.status)} dot>{enquiry.status}</Badge>{enquiry.order_count > 0 && <small className="adm-order-link">{enquiry.order_number}</small>}</td>
             <td><span className="adm-muted small">{timeAgo(enquiry.created_at)}</span></td>
             <td className="align-right"><div className="adm-row-actions">
-              <button type="button" className="adm-icon-btn" title="View enquiry" onClick={() => setSelected(enquiry.id)}><Eye size={15} /></button>
+              <button type="button" className="adm-btn tiny secondary" title="Email delivery"
+                onClick={() => openEnquiry(enquiry.id, true)}><Mail size={14} /> Email</button>
+              <button type="button" className="adm-icon-btn" title="View enquiry" onClick={() => openEnquiry(enquiry.id)}><Eye size={15} /></button>
               <a className="adm-icon-btn" title="Contact on WhatsApp" target="_blank" rel="noreferrer"
                 href={whatsappContact(enquiry.phone, 'Hello ' + enquiry.customer_name + ', this is LaxmanRekha Accessories. We are following up on enquiry ' + enquiry.reference + '.')}><MessageCircle size={15} /></a>
             </div></td>
@@ -281,6 +293,7 @@ export default function Enquiries({ enquiries, page, pages, total, filters, rang
       </div> : <EmptyState icon={MessageSquare} title="No enquiries found" text="Customer enquiries submitted from the storefront will appear here automatically." />}
       <Pagination page={page} pages={pages} total={total} params={params} />
     </section>
-    {selected && <EnquiryDetail id={selected} onClose={() => setSelected(null)} onChanged={() => router.reload({ preserveScroll: true })} />}
+    {selected && <EnquiryDetail id={selected.id} focusEmail={selected.focusEmail}
+      onClose={() => setSelected(null)} onChanged={() => router.reload({ preserveScroll: true })} />}
   </Admin>;
 }
