@@ -701,6 +701,7 @@ html { scroll-behavior: smooth; }
     align-items:center;
     justify-content:center;
     font-size:clamp(16px,4.65vw,20px);
+    font-weight:500;
     line-height:1.03;
     letter-spacing:-.035em;
     white-space:nowrap;
@@ -751,13 +752,11 @@ html { scroll-behavior: smooth; }
   }
   @media (max-width:379px) {
     .lr-bar { gap:1px; padding-inline:8px; }
-    .lr-bar .lr-brand-name { letter-spacing:-.05em; }
   }
   @media (max-width:339px) {
-    .lr-bar { grid-template-columns:40px 36px minmax(0,1fr) 40px 40px 40px; gap:0; padding-inline:4px; }
+    .lr-bar { grid-template-columns:40px 36px minmax(0,1fr) 40px 40px 40px; gap:0; padding-inline:2px; }
     .lr-logo-mark { width:36px; height:36px; }
     .lr-bar .lr-logo-img { width:36px; height:36px; }
-    .lr-bar .lr-brand-name { letter-spacing:-.09em; }
   }
   .lr-slide { height:clamp(240px,42vw,290px); }
   .lr-slide > img { width:62%; }
