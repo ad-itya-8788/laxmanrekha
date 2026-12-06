@@ -21,7 +21,7 @@ export function StoreHeader({ store, categories, currentCategory, onMenu, onCate
   const [announcementIndex, setAnnouncementIndex] = useState(0);
   const announcements = store?.announcements?.length ? store.announcements
     : store?.freeDeliveryThresholdPaise ? ['Free delivery on orders above ' + money(store.freeDeliveryThresholdPaise)] : [];
-  const announcement = announcements[announcementIndex % announcements.length];
+  const announcement = announcements.length ? announcements[announcementIndex % announcements.length] : null;
   useEffect(() => {
     if (announcements.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setInterval(() => setAnnouncementIndex(index => (index + 1) % announcements.length), 4500);
@@ -31,9 +31,17 @@ export function StoreHeader({ store, categories, currentCategory, onMenu, onCate
   const links = [{ id: 0, slug: '', name: 'Home' }, ...categories];
   return <header className="lr-header">
     {announcement && <div className="lr-announcement">
-      <ChevronLeft size={20} aria-hidden="true" />
-      <span key={announcement}>{announcement}</span>
-      <ChevronRight size={20} aria-hidden="true" />
+      {announcements.length > 1 && <button type="button" className="lr-announcement-nav"
+        aria-label="Previous announcement"
+        onClick={() => setAnnouncementIndex(index => (index - 1 + announcements.length) % announcements.length)}>
+        <ChevronLeft size={18} aria-hidden="true" />
+      </button>}
+      <span key={announcement} aria-live="polite">{announcement}</span>
+      {announcements.length > 1 && <button type="button" className="lr-announcement-nav next"
+        aria-label="Next announcement"
+        onClick={() => setAnnouncementIndex(index => (index + 1) % announcements.length)}>
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>}
     </div>}
     <div className="lr-bar">
       {onMenu
@@ -45,10 +53,15 @@ export function StoreHeader({ store, categories, currentCategory, onMenu, onCate
           <button className="lr-btn" type="button" disabled={store?.storeAvailable === false}
             onClick={() => { close(); openEnquiry({ source: 'header', general: true }); }}>Enquire on WhatsApp</button>
         </>}</MenuDrawer>}
-      <Link href="/" className="lr-logo" prefetch="hover" cacheFor="30s">
-        <img className="lr-logo-img" src={store?.logoUrl || '/images/logo.png'} alt="" width="48" height="48" />
-        <span><BrandText name={store?.storeName || defaultBrand} /></span>
-      </Link>
+      <div className="lr-brand-lockup">
+        <Link href="/" className="lr-logo-mark" prefetch="hover" cacheFor="30s"
+          aria-label={(store?.storeName || defaultBrand) + ' home'}>
+          <img className="lr-logo-img" src={store?.logoUrl || '/images/logo.png'} alt="" width="48" height="48" />
+        </Link>
+        <Link href="/" className="lr-logo lr-brand-name-link" prefetch="hover" cacheFor="30s">
+          <span className="lr-brand-name"><BrandText name={store?.storeName || defaultBrand} /></span>
+        </Link>
+      </div>
       <nav aria-label="Main">{links.slice(0, 5).map(item => <Link key={item.id} href={categoryHref(item)}
         prefetch="hover" cacheFor="30s" preserveState={Boolean(onMenu)} preserveScroll={Boolean(onMenu)}
         onClick={() => item.slug && onCategory?.(item.slug)}

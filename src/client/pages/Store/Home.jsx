@@ -259,8 +259,8 @@ function HomeView({
         <label className={'lr-search' + (searchOpen ? ' is-open' : '')}><Search size={18} />
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search accessories..." aria-label="Search accessories" />
         </label>
-        <button className="lr-icon" onClick={() => { setOnlyLiked(!onlyLiked); go('collection'); }} aria-label={'Wishlist, ' + likes.length + ' saved'}><Heart /><b>{likes.length}</b></button>
-        <button className="lr-icon" onClick={() => setBagOpen(true)} aria-label={'Shopping bag, ' + count + ' items'}><ShoppingBag /><b key={count}>{count}</b></button>
+        <button className="lr-icon lr-wishlist-toggle" onClick={() => { setOnlyLiked(!onlyLiked); go('collection'); }} aria-label={'Wishlist, ' + likes.length + ' saved'}><Heart /><b>{likes.length}</b></button>
+        <button className="lr-icon lr-bag-toggle" onClick={() => setBagOpen(true)} aria-label={'Shopping bag, ' + count + ' items'}><ShoppingBag /><b key={count}>{count}</b></button>
     </StoreHeader>
 
     {!storeAvailable && <div className="lr-unavailable" role="status">
