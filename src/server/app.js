@@ -1,4 +1,4 @@
-﻿import { emailCron, startEmailWorker } from './email-outbox.js';
+import { startEmailWorker } from './email-outbox.js';
 import express from 'express';
 import session from 'express-session';
 import connectPg from 'connect-pg-simple';
@@ -87,7 +87,6 @@ app.post('/admin/uploads/image', requireAdmin, csrf, express.json({ limit: hoste
 app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: false, limit: '256kb' }));
 app.use(createInertia(production, transformHtml));
-app.get('/api/internal/email-outbox', emailCron);
 app.use('/api', api);
 app.use(store);
 app.use('/admin', auth, admin);

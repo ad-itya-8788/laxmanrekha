@@ -152,6 +152,8 @@ function EnquiryDetail({ id, onClose, onChanged }) {
           {['owner', 'customer'].map(type => {
             const email = data.emails.find(entry => entry.email_type === type);
             const status = { pending: 'Pending', processing: 'Sending', sent: 'Accepted by SMTP', failed: 'Failed' }[email?.status];
+            const staleProcessing = email?.status === 'processing' && email.locked_at
+              && Date.now() - Date.parse(email.locked_at) >= 5 * 60 * 1000;
             return <div className="adm-detail-card" key={type}>
               <span>{type === 'owner' ? 'Owner email' : 'Customer email'}</span>
               <strong>{status || 'No email queued'}</strong>
@@ -166,9 +168,10 @@ function EnquiryDetail({ id, onClose, onChanged }) {
                   {entry.reason && ' · ' + entry.reason}
                 </small></li>)}</ul>
               </details>}
-              {email && email.status !== 'processing' && <button type="button" className="adm-btn tiny secondary"
+              {staleProcessing && <small>The delivery attempt appears interrupted.</small>}
+              {email && (email.status !== 'processing' || staleProcessing) && <button type="button" className="adm-btn tiny secondary"
                 disabled={Boolean(retryingEmail)} onClick={() => email.status === 'sent' ? setResendType(type) : sendEmailNow(type)}>
-                {retryingEmail === type ? 'Sending…' : email.status === 'sent' ? 'Resend email' : 'Send now'}
+                {retryingEmail === type ? 'Sending…' : email.status === 'sent' ? 'Resend email' : staleProcessing ? 'Retry delivery' : 'Send now'}
               </button>}
             </div>;
           })}

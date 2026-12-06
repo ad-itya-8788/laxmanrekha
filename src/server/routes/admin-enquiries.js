@@ -74,7 +74,7 @@ enquiriesAdmin.get('/api/enquiries/:id', async (req, res) => {
   const [items, order, emails] = await Promise.all([
     db.query('SELECT * FROM enquiry_items WHERE enquiry_id = $1 ORDER BY id', [id]),
     db.query('SELECT id, order_number, status, payment_status, total_paise FROM orders WHERE enquiry_id = $1', [id]),
-    db.query(`SELECT email_type, recipient, status, attempts, created_at, updated_at, next_attempt_at,
+    db.query(    `SELECT email_type, recipient, status, attempts, created_at, updated_at, next_attempt_at, locked_at,
        sent_at, last_error, delivery_log FROM email_outbox WHERE enquiry_id = $1`, [id]),
   ]);
   res.json({ ok: true, enquiry, items: items.rows, order: order.rows[0] ?? null, emails: emails.rows });

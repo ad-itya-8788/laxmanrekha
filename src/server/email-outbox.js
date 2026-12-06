@@ -1,4 +1,4 @@
-﻿import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { db } from './db.js';
 import { smtpConfig, sendEmail, deliveryFailure } from './email-smtp.js';
 import { renderEnquiryEmail } from './email-templates.js';
@@ -41,6 +41,19 @@ export async function processEmailOutbox() {
   const results = await Promise.allSettled([drainLane(), drainLane()]);
   if (results.some(result => result.status === 'rejected')) throw new Error('Email outbox database operation failed');
   return { configured: true, processed: results.reduce((count, result) => count + result.value, 0) };
+}
+
+export async function processEnquiryEmails(enquiryId) {
+  const config = smtpConfig();
+  if (!config) return { configured: false, processed: 0 };
+  const { rows } = await db.query(
+    `SELECT id FROM email_outbox
+     WHERE enquiry_id = $1 AND status = 'pending' AND next_attempt_at <= now()
+     ORDER BY id`,
+    [enquiryId],
+  );
+  const results = await Promise.all(rows.map(({ id }) => deliverOne(config, getAttemptLimit(), id)));
+  return { configured: true, processed: results.filter(Boolean).length };
 }
 
 async function deliverOne(config, limit, targetedId = null) {
@@ -93,7 +106,7 @@ export async function sendEnquiryEmailNow(enquiryId, type, resend) {
   const settings = resend ? await getSettings() : null;
   const { rows: [job] } = await db.query(
     `UPDATE email_outbox j SET status = 'pending', attempts = 0, last_error = NULL,
-       next_attempt_at = now(), updated_at = now(),
+       locked_at = NULL, lease_token = NULL, next_attempt_at = now(), updated_at = now(),
        delivery_key = CASE WHEN $3 THEN gen_random_uuid() ELSE j.delivery_key END,
        payload = CASE WHEN $3 THEN jsonb_build_object(
          'reference', e.reference, 'source', e.source, 'createdAt', e.created_at,
@@ -110,7 +123,9 @@ export async function sendEnquiryEmailNow(enquiryId, type, resend) {
          ), '[]'::jsonb)) ELSE j.payload END
      FROM enquiries e JOIN customers c ON c.id = e.customer_id
      WHERE j.enquiry_id = e.id AND e.id = $1 AND j.email_type = $2 AND c.anonymized_at IS NULL
-       AND (($3 AND j.status = 'sent') OR (NOT $3 AND j.status IN ('pending', 'failed')))
+       AND (($3 AND j.status = 'sent') OR (NOT $3 AND (
+         j.status IN ('pending', 'failed')
+         OR (j.status = 'processing' AND j.locked_at < now() - interval '5 minutes'))))
      RETURNING j.id`, [enquiryId, type, resend, settings?.whatsapp_number ?? null],
   );
   if (!job) return { error: 'This email is no longer available for that action. Refresh its status.', status: 409 };
@@ -119,23 +134,6 @@ export async function sendEnquiryEmailNow(enquiryId, type, resend) {
     `SELECT email_type, recipient, status, attempts, created_at, updated_at, next_attempt_at,
        sent_at, last_error, delivery_log FROM email_outbox WHERE id = $1`, [job.id],
   )).rows[0] };
-}
-
-export async function emailCron(req, res) {
-  const secret = process.env.CRON_SECRET;
-  const supplied = Buffer.from(req.get('authorization') || '');
-  const expected = Buffer.from('Bearer ' + secret);
-  res.set('Cache-Control', 'no-store');
-  if (!secret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
-    return res.sendStatus(401);
-  }
-  try {
-    const result = await processEmailOutbox();
-    return res.status(result.configured ? 200 : 503).json(result);
-  } catch {
-    console.error('Email outbox database operation failed');
-    return res.sendStatus(500);
-  }
 }
 
 export function startEmailWorker() {

@@ -6,7 +6,7 @@ import { buildEnquiryMessage, uniqueReference } from '../enquiries.js';
 import { normalizePhone, phoneDisplay, whatsappLink } from '../phone.js';
 import { getSettings } from '../settings.js';
 import { field, integer, jsonError, validEmail } from '../utils.js';
-import { enqueueEnquiryEmails } from '../email-outbox.js';
+import { enqueueEnquiryEmails, processEnquiryEmails } from '../email-outbox.js';
 
 export const api = Router();
 
@@ -267,6 +267,12 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
         items: lines,
       };
     });
+
+    try {
+      await processEnquiryEmails(result.enquiry.id);
+    } catch (error) {
+      console.error('Enquiry email delivery could not be processed:', error.code || error.name);
+    }
 
     const itemsForMessage = result.items.map(item => ({
       product_name: item.product_name,
