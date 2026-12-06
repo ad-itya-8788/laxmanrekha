@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "dist/{.vite/manifest.json,images/**}"
+      "includeFiles": "{dist/.vite/manifest.json,dist/images/**,src/server/assets/fonts/**}"
     }
   },
   "rewrites": [

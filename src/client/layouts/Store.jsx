@@ -19,8 +19,7 @@ const categoryHref = item => item.slug ? '/?category=' + encodeURIComponent(item
 export function StoreHeader({ store, categories, currentCategory, onMenu, onCategory, children }) {
   const { openEnquiry } = useStorefront();
   const [announcementIndex, setAnnouncementIndex] = useState(0);
-  const announcements = store?.announcements?.length ? store.announcements
-    : store?.freeDeliveryThresholdPaise ? ['Free delivery on orders above ' + money(store.freeDeliveryThresholdPaise)] : [];
+  const announcements = Array.isArray(store?.announcements) ? store.announcements : [];
   const announcement = announcements.length ? announcements[announcementIndex % announcements.length] : null;
   useEffect(() => {
     if (announcements.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

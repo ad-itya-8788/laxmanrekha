@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { appUrl } from './config.js';
 
 const BRAND = 'LaxmanRekha Accessories';
@@ -37,6 +38,18 @@ const priceLabel = paise => '₹' + new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: Number(paise) % 100 ? 2 : 0,
   maximumFractionDigits: 2,
 }).format(Number(paise || 0) / 100);
+
+export function ogImageVersion(product, brand) {
+  return createHash('sha256').update(JSON.stringify([
+    product.slug,
+    product.name,
+    product.price_paise,
+    product.category,
+    product.description,
+    product.photos?.[0] || product.thumbs?.[0] || '',
+    brand,
+  ])).digest('hex').slice(0, 16);
+}
 
 const meta = (name, content) => content
   ? '<meta name="' + name + '" content="' + escapeHtml(content) + '">'
@@ -157,7 +170,7 @@ export function seoHead({ component = '', props = {}, url = '/' } = {}) {
     description = text(product.description, 155) || ('Discover the ' + product.name + ' at ' + brand + '. Shop beautiful accessories with easy WhatsApp ordering and delivery across India.');
     canonical = origin + '/products/' + encodeURIComponent(product.slug);
     ogType = 'product';
-    image = origin + '/og/products/' + encodeURIComponent(product.slug) + '.jpg';
+    image = origin + '/og/products/' + encodeURIComponent(product.slug) + '.jpg?v=' + ogImageVersion(product, brand);
     imageAlt = product.name + (product.category ? ' — ' + product.category : '') + ' at ' + brand;
     price = (Number(product.price_paise || 0) / 100).toFixed(2);
     structured = [productJsonLd(product, canonical, image), breadcrumbJsonLd(product, canonical), organizationJsonLd(store)];

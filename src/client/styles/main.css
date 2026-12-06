@@ -833,6 +833,8 @@ html { scroll-behavior: smooth; }
 .lr-product-page .lr-product-category { align-self:flex-start; margin:0 0 14px; padding:6px 12px; border-radius:30px; background:var(--product-surface); color:var(--product-wine); font-size:.74rem; font-weight:700; letter-spacing:.06em; }
 .lr-product-page .detail-copy h1 { margin:0 0 14px; color:var(--product-dark); font:600 clamp(2rem,3.8vw,3.25rem)/1.08 Georgia,"Times New Roman",serif; letter-spacing:-.025em; overflow-wrap:anywhere; }
 .lr-product-price-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:14px; border-bottom:1px solid var(--product-border); }
+.lr-product-delivery { display:inline-flex; align-items:center; align-self:flex-start; gap:7px; margin:10px 0 0; padding:6px 10px; border:1px solid #d5ead9; border-radius:999px; background:#eef8f0; color:#256b45; font-size:.78rem; font-weight:600; line-height:1.2; }
+.lr-product-delivery svg { flex:none; color:#2d8a57; stroke-width:2; }
 .lr-product-page .detail-copy .price { align-items:baseline; gap:10px; color:var(--product-wine); font:700 clamp(1.7rem,3vw,2.25rem)/1 Georgia,"Times New Roman",serif; }
 .lr-product-page .detail-copy .lr-price-old { font-size:.58em; }
 .lr-stock-badge { flex:none; display:inline-flex; align-items:center; gap:6px; padding:7px 11px; border-radius:30px; font-size:.74rem; font-weight:700; }
@@ -1003,6 +1005,8 @@ html { scroll-behavior: smooth; }
 .lr-enq-item-copy { display:flex; flex-direction:column; min-width:0; flex:1; }
 .lr-enq-item-copy strong { display:-webkit-box; overflow:hidden; color:#301a14; font-size:.8rem; line-height:1.3; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .lr-enq-item-copy small { margin-top:2px; color:#8a776a; font-size:.66rem; }
+.lr-enq-delivery-charge { display:flex; align-items:center; gap:7px; margin:12px 0 0; color:#256b45; font-size:.76rem; font-weight:700; line-height:1.35; }
+.lr-enq-delivery-charge svg { flex:none; color:#2d8a57; stroke-width:2; }
 .lr-enq-line { align-self:center; color:#54101a; font-size:.8rem; white-space:nowrap; }
 .lr-enq-qty { display:inline-flex; align-items:center; gap:7px; align-self:flex-start; margin-top:5px; border-radius:8px; background:#f7e9dc; }
 .lr-enq-qty button { border:0; background:none; color:#54101a; padding:2px 8px; font-size:1rem; line-height:1.5; }

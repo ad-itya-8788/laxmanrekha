@@ -143,7 +143,7 @@ export default function Settings({ settings }) {
 
       {tab === 'delivery' && <div className="adm-settings-panels">
         <section className="adm-card">
-          <header className="adm-card-head"><div><h2>Delivery charges</h2><p>Applied when converting enquiries into orders.</p></div><Truck size={17} className="adm-gold" /></header>
+          <header className="adm-card-head"><div><h2>Delivery charges</h2><p>Shown on product pages and applied when enquiries are converted into orders.</p></div><Truck size={17} className="adm-gold" /></header>
           <div className="adm-form-row">
             <Field label="Delivery charge (₹)" error={errors.delivery_charge_paise}>
               <input inputMode="decimal" value={form.delivery_charge} onChange={event => set('delivery_charge', event.target.value)} />
@@ -152,7 +152,7 @@ export default function Settings({ settings }) {
               <input inputMode="decimal" value={form.free_delivery_threshold} onChange={event => set('free_delivery_threshold', event.target.value)} />
             </Field>
           </div>
-          <div className="adm-info-strip"><Info size={16} /><span>Customers see delivery details on WhatsApp. No online payment is collected on this storefront.</span></div>
+          <div className="adm-info-strip"><Info size={16} /><span>Product pages show the configured charge or free delivery above the threshold. The final amount is confirmed on WhatsApp; no online payment is collected.</span></div>
         </section>
         <section className="adm-card">
           <header className="adm-card-head"><div><h2>Stock deduction</h2><p>Choose when order quantities reduce product stock.</p></div><PackageCheck size={17} className="adm-gold" /></header>

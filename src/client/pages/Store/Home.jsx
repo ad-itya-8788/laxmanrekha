@@ -297,7 +297,7 @@ function HomeView({
           {cats.map(item => <Link key={item.id} href={catHref(item)} prefetch="hover" cacheFor="30s" preserveScroll preserveState
             aria-current={(category || '') === item.slug ? 'page' : undefined}
             onClick={() => item.slug && track('category_click', { metadata: { category: item.slug } })}>
-            <i>{item.slug ? <Thumb slug={item.slug} src={item.thumbnail} name={item.name} /> : <LayoutGrid />}</i>
+            <i>{item.slug ? <Thumb slug={item.slug} src={item.thumbnail_url} name={item.name} /> : <LayoutGrid />}</i>
             {item.name}
           </Link>)}
         </nav>

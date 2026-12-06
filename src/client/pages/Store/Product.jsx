@@ -6,6 +6,7 @@ import { StorefrontProvider, useStorefront } from '../../components/Storefront.j
 import ShareProduct from '../../components/Share.jsx';
 import { imageSet, imageUrl } from '../../lib/images.js';
 import { track } from '../../lib/tracking.js';
+import { productDelivery } from '../../lib/delivery.js';
 
 function Gallery({ photos, thumbs, name, wishlisted, onToggleWishlist }) {
   const [active, setActive] = useState(0);
@@ -78,6 +79,7 @@ function ProductView({ product, categories, store }) {
   const thumbs = Array.isArray(product.thumbs) ? product.thumbs : [];
   const [selectedQuantity, setQuantity] = useState(1);
   const quantity = Math.min(selectedQuantity, Math.max(1, maxQuantity));
+  const delivery = productDelivery(store, product, quantity);
   const [wishlist, setWishlist] = useState([]);
   const wishlisted = wishlist.includes(product.slug);
   const toggleWishlist = () => {
@@ -139,6 +141,7 @@ function ProductView({ product, categories, store }) {
             </p>
             <span className={'lr-stock-badge ' + (inStock ? 'in-stock' : 'out-stock')}>{inStock ? 'In Stock' : 'Out of Stock'}</span>
           </div>
+          <p className="lr-product-delivery" role="status"><Truck size={16} aria-hidden="true" /><span>{delivery.label}</span></p>
           <ShareProduct product={product} />
           {product.is_demo && <p className="demo-label">Demo item · sample photos and price</p>}
           <p className="description">{product.description}</p>

@@ -5,9 +5,10 @@ import { Link } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
   ArrowRight, CheckCircle2, Loader2, Mail, MessageCircle, Package,
-  ShieldCheck, Sparkles, UserRound, X,
+  ShieldCheck, Sparkles, Truck, UserRound, X,
 } from 'lucide-react';
 import { money } from '../lib/format.js';
+import { productDelivery } from '../lib/delivery.js';
 import {
   consentState, getSessionId, getVisitorId, idempotencyKey, markPageView,
   rememberCustomer, savedCustomer, setConsent, track,
@@ -75,6 +76,7 @@ function EnquiryModal({ request, store, onClose }) {
   const total = items.reduce((sum, item) => sum + item.price_paise * item.quantity, 0);
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   const general = request.general || items.length === 0;
+  const delivery = productDelivery(store, { price_paise: total });
 
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
 
@@ -232,6 +234,7 @@ function EnquiryModal({ request, store, onClose }) {
                 <b className="lr-enq-line">{money(item.price_paise * item.quantity)}</b>
               </div>)}
             </div>}
+            {!general && <p className="lr-enq-delivery-charge" role="status"><Truck size={15} aria-hidden="true" /><span>{delivery.label}</span></p>}
             <p className="lr-enq-delivery"><ShieldCheck size={15} /> No payment is collected online. Delivery and payment are confirmed with you on WhatsApp.</p>
           </section>
 
