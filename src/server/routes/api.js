@@ -293,6 +293,7 @@ api.post('/enquiries', enquiryLimit, async (req, res) => {
       items: itemsForMessage,
       general: itemsForMessage.length === 0,
       appUrl,
+      deliveryPaise: settings.delivery_charge_paise,
     });
     res.status(result.path === 'existing' ? 200 : 201).json({
       ok: true,

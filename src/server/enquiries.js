@@ -18,7 +18,9 @@ export async function uniqueReference(client) {
   return 'LR-' + Date.now().toString(36).toUpperCase().slice(-6);
 }
 
-export function buildEnquiryMessage({ reference, customerName, items = [], general = false, appUrl, note = '' }) {
+export function buildEnquiryMessage({
+  reference, customerName, items = [], general = false, appUrl, note = '', deliveryPaise = 0,
+}) {
   const lines = ['Hello LaxmanRekha!', ''];
   if (general || !items.length) {
     lines.push(
@@ -27,35 +29,29 @@ export function buildEnquiryMessage({ reference, customerName, items = [], gener
       '',
       'I have a general enquiry. Please assist me.',
     );
-  } else if (items.length === 1) {
-    const item = items[0];
+  } else {
+    const subtotal = items.reduce((sum, item) => sum + item.line_total_paise, 0);
+    const delivery = Math.max(0, Number(deliveryPaise) || 0);
     lines.push(
-      'I am interested in ordering the following product:',
-      '',
+      '*Order enquiry*',
       'Enquiry ID: ' + reference,
       'Customer Name: ' + customerName,
-      'Product: ' + item.product_name,
-      'Quantity: ' + item.quantity,
-      'Price: ' + money(item.unit_price_paise),
-      'Total: ' + money(item.line_total_paise),
-      'Product Link: ' + new URL('/products/' + item.product_slug, appUrl),
+      '',
+      '*Items*',
     );
-  } else {
-    lines.push('I am interested in ordering the following products:', '');
     items.forEach((item, index) => {
       lines.push(
-        (index + 1) + '. Product: ' + item.product_name,
-        '   Quantity: ' + item.quantity,
-        '   Price: ' + money(item.unit_price_paise),
-        '   Total: ' + money(item.line_total_paise),
+        (index + 1) + '. ' + item.product_name,
+        '   Quantity: ' + item.quantity + ' × ' + money(item.unit_price_paise) + ' = ' + money(item.line_total_paise),
         '   Product Link: ' + new URL('/products/' + item.product_slug, appUrl),
       );
     });
     lines.push(
       '',
-      'Enquiry ID: ' + reference,
-      'Customer Name: ' + customerName,
-      'Order Total: ' + money(items.reduce((sum, item) => sum + item.line_total_paise, 0)),
+      '*Order summary*',
+      'Order value: ' + money(subtotal),
+      'Delivery charge: ' + money(delivery),
+      '*Total: ' + money(subtotal + delivery) + '*',
     );
   }
   if (note) lines.push('Note: ' + note);
