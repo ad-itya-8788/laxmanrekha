@@ -1,0 +1,8 @@
+.env*
+.verify/
+uploads/
+node_modules/
+dist/
+IMG_4932.PNG
+adminuiref.png
+indexpageui.png

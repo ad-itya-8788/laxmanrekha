@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+uploads/
+.verify/
+.vercel/
+*.log
+.neon

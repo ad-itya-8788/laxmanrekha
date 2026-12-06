@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "crons": [{ "path": "/api/internal/email-outbox", "schedule": "* * * * *" }],
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "dist/{.vite/manifest.json,images/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/((?!assets/|images/|icons/|favicon\.ico$|manifest\.webmanifest$).*)", "destination": "/api" }
+  ]
+}
