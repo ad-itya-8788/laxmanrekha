@@ -10,6 +10,6 @@
     }
   },
   "rewrites": [
-    { "source": "/((?!assets/|images/|icons/|favicon\.ico$|manifest\.webmanifest$).*)", "destination": "/api" }
+    { "source": "/((?!assets/|images/|icons/|favicon\\.ico$|manifest\\.webmanifest$).*)", "destination": "/api" }
   ]
 }
